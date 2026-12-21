@@ -1,0 +1,6 @@
+QUARTUS_VERSION = "25.1"
+DATE = "20:54:00  December 06, 2026"
+
+# Revisions
+
+PROJECT_REVISION = "lane"

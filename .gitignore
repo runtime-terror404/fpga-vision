@@ -8,6 +8,7 @@ work/
 modelsim.ini
 transcript
 *.wlf
+*.vstf
 *.log
 *.qws
 c5_pin_model_dump.txt
