@@ -12,7 +12,7 @@ transcript
 *.log
 *.qws
 c5_pin_model_dump.txt
-lane_nativelink_simulation.rpt
+*_nativelink_simulation.rpt
 db/
 incremental_db/
 output_files/

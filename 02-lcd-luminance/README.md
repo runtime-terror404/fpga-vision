@@ -1,4 +1,4 @@
-# 02 — LCD luminance (Rec.709) adjustment
+# 02: LCD luminance (Rec.709) adjustment
 
 Week 2 follow-up task: the lane detector converts RGB to luminance with the old
 CRT (Rec.601) weights `0.299 / 0.587 / 0.114`. Modern LED/LCD displays use the
@@ -18,30 +18,32 @@ same 7-clock pipeline, same ROM).
 | Rec.709, ×256 | 54.4 / 183.1 / 18.5 | 256 | 0..65280 | `54R + 183G + 19B`, more accurate but much wider datapath |
 
 Factor 32 was chosen because the rounded weights still sum to the scale
-(32), which keeps the luminance range full-scale (32 × 255 = 8160) and keeps
-the output scaling identical, while ×16 cannot do that without a large error.
+(32), so the luminance range stays full scale (32 × 255 = 8160) and the
+output scaling is unchanged. With ×16 the rounded weights do not sum to the
+scale, and forcing the sum gives a large error.
 
 ## Consequences for the code
 
-- `rtl/lane_g_matrix.v`: `rgb2y` weights 7/23/2; sum register 15 → 16 bit
-  (range ±32640); square output 29 → 30 bit (max 1,065,369,400).
-  The 14-bit luminance registers still fit (max 8160).
-- `rtl/lane_sobel.v`: `g_x_2`/`g_y_2` 30 bit, sum wire 31 bit, shift 13 → 15
-  (`>>15`, divide by 32768 instead of 8192).
+- `rtl/lane_g_matrix.v`: `rgb2y` weights 7/23/2; sum register grows from 15
+  to 16 bit (range ±32640); square output from 29 to 30 bit
+  (max 1,065,369,400). The 14-bit luminance registers still fit (max 8160).
+- `rtl/lane_sobel.v`: `g_x_2`/`g_y_2` 30 bit, sum wire 31 bit, the shift goes
+  from 13 to 15 (`>>15`, divide by 32768 instead of 8192).
   The ROM address stays `a = G²/32` in the 0..255 luminance scale, so the
   8192×8 ROM, its contents and the saturation point are unchanged.
 - Everything else (`lane_linemem`, `lane_sync`, `lane`, `lane_g_root`,
   `lane_g_root.hex`) is untouched; pipeline latency stays 7 clocks.
-- Synthesis: ALMs 167 → 264, registers 403 → 439, **DSP blocks 1 → 14** (the
-  wider constants are not free), memory bits unchanged (126,976), setup slack
-  4.641 → 3.593 ns at 74.25 MHz.
+- Synthesis: ALMs rise from 167 to 264, registers from 403 to 439 and DSP
+  blocks from 1 to 14 (the wider constants are not free). Memory bits stay at
+  126,976 and the setup slack drops from 4.641 to 3.593 ns at 74.25 MHz.
 
 ## Results
 
-- Module testbenches and the full-frame testbench pass with the new Rec.709
-  golden data: 0 mismatches over 921,600 pixels for `street_A`, `street_B`,
-  `street_C`.
-- Difference against the task 01 (Rec.601) output (fixed-point models):
+Module testbenches and the full-frame testbench pass with the new Rec.709
+golden data: 0 mismatches over 921,600 pixels for `street_A`, `street_B` and
+`street_C`.
+
+The difference against the task 01 (Rec.601) output (fixed-point models):
 
 | Image | Differing pixels | Mean abs. difference | Max difference |
 |---|---|---|---|
@@ -49,7 +51,8 @@ the output scaling identical, while ×16 cannot do that without a large error.
 | street_B | 476,939 (51.75 %) | 1.05 | 42 |
 | street_C | 217,910 (23.65 %) | 0.41 | 22 |
 
-- New float vs new fixed model: mean 0.43 / 0.31 / 0.70 levels, max 3 / 4 / 3.
+The new float and fixed models differ by mean 0.43 / 0.31 / 0.70 gray levels
+and at most 3 / 4 / 3 (street_A / B / C).
 
 ## Directory layout
 
