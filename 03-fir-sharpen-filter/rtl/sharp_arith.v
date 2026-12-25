@@ -8,6 +8,11 @@
 //     sum = (tap_m3 + tap_p3 + 48*tap_00 - 9*(tap_m1 + tap_p1) + 16) / 32
 // tap_m2 and tap_p2 have coefficient 0 and are kept to match the reference
 // ports. reset is unused in the reference design.
+//
+// The taps are unsigned 8-bit ports, so they are widened to signed 16-bit
+// values before the subtraction; otherwise the negative terms wrap around.
+// The sum range is -4590..+12766. Scaling by 32 is an arithmetic shift; a
+// negative sum clips to 0 either way.
 
 module sharp_arith (
     input  wire       clk,
@@ -22,23 +27,22 @@ module sharp_arith (
     output reg  [7:0] data_out
 );
 
-    // signed integer temporaries so negative terms keep their sign
-    integer m3, m1, c0, p1, p3, sum;
+    wire signed [15:0] m3 = {8'd0, tap_m3};
+    wire signed [15:0] m1 = {8'd0, tap_m1};
+    wire signed [15:0] c0 = {8'd0, tap_00};
+    wire signed [15:0] p1 = {8'd0, tap_p1};
+    wire signed [15:0] p3 = {8'd0, tap_p3};
+
+    wire signed [15:0] sum = m3 + p3 + 48 * c0 - 9 * (m1 + p1) + 16;
+    wire signed [15:0] scaled = sum >>> 5;
 
     always @(posedge clk) begin
-        m3 = tap_m3;
-        m1 = tap_m1;
-        c0 = tap_00;
-        p1 = tap_p1;
-        p3 = tap_p3;
-        sum = (m3 + p3 + 48 * c0 - 9 * (m1 + p1) + 16) / 32;
-
-        if (sum > 255)
+        if (scaled > 16'sd255)
             data_out <= 8'd255;
-        else if (sum < 0)
+        else if (scaled < 16'sd0)
             data_out <= 8'd0;
         else
-            data_out <= sum;
+            data_out <= scaled[7:0];
     end
 
 endmodule
